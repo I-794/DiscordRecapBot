@@ -8,7 +8,7 @@ from discord.ext import commands
 
 from ..bot import RecapBot
 from ..counting import is_hidden, split_words
-from ..names import member_names
+from ..names import find_names
 from ..periods import Period, PeriodName, local_now, recent
 from ..stats import longest_streak
 from ..text import plural
@@ -31,10 +31,10 @@ class Leaderboard(commands.GroupCog, group_name="leaderboard", group_description
         if not ranking:
             await interaction.followup.send("Nobody's on this leaderboard yet.")
             return
-        names = await member_names(interaction.guild, [user_id for user_id, _ in ranking])
+        names = await find_names(interaction.guild, [user_id for user_id, _ in ranking])
         lines = [
             f"{place}. **{discord.utils.escape_markdown(name)}** {plural(amount, unit)}"
-            for place, (name, (_, amount)) in enumerate(zip(names, ranking), 1)
+            for place, (name, (_, amount)) in enumerate(zip(names, ranking, strict=True), 1)
         ]
         embed = discord.Embed(title=title, description="\n".join(lines), color=0x338CED)
         embed.set_footer(text=period.label)

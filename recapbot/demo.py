@@ -10,11 +10,11 @@ import random
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
-from .cards import draw_recap, drawable_name
+from .cards import draw_recap, draw_server_recap, drawable_name
 from .counting import count_message
 from .db import Database, NewMessage
 from .periods import recent
-from .stats import build_recap
+from .stats import build_recap, build_server_recap
 
 OUTPUT = Path("demo_cards")
 GUILD = 1
@@ -56,6 +56,12 @@ async def main() -> None:
             path = OUTPUT / f"recap_{username}.png"
             path.write_bytes(draw_recap(recap, drawable_name(name, username), None))
             print(f"Made {path}")
+
+        server = await build_server_recap(db, GUILD, period)
+        people = [(drawable_name(*PEOPLE[user_id][:2]), messages) for user_id, messages in server.top_people]
+        path = OUTPUT / "server_recap.png"
+        path.write_bytes(draw_server_recap(server, "The Lunch Table", people, None))
+        print(f"Made {path}")
     finally:
         await db.close()
 

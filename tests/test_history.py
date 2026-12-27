@@ -12,6 +12,7 @@ from fakes import FakeBot, FakeChannel, FakeGuild, FakeInteraction, FakeMember, 
 from recapbot.cogs import importer as importer_module
 from recapbot.cogs.importer import Importer
 from recapbot.cogs.tracking import SAFETY_MARGIN, Tracking
+from recapbot.db import GuildSettings
 
 NOW = discord.utils.utcnow()
 
@@ -147,7 +148,7 @@ async def test_removing_the_bot_stops_the_import_and_deletes_everything(db, impo
     await Tracking(bot).on_guild_remove(guild)
     assert importer.running == {}
     assert await counted(db) == 0
-    assert await db.server_ids() == set()
+    assert await db.settings(GUILD) == GuildSettings()
 
 
 # Catching up

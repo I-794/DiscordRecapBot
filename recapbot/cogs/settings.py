@@ -1,5 +1,6 @@
 """/config: server settings for admins."""
 
+from typing import Literal
 from zoneinfo import available_timezones
 
 import discord
@@ -8,6 +9,7 @@ from discord.ext import commands
 
 from ..bot import RecapBot, manage_server_only
 from ..counting import split_words
+from ..periods import last_finished, local_now
 
 TIMEZONES = sorted(available_timezones())
 
@@ -29,10 +31,52 @@ class Settings(commands.GroupCog, group_name="config", group_description="Change
         ignored = ", ".join(f"<#{channel_id}>" for channel_id in sorted(await self.db.ignored_channels(guild_id)))
         hidden = ", ".join(f"||{word}||" for word in sorted(await self.db.hidden_words(guild_id)))
         embed = discord.Embed(title="Settings", color=0x338CED)
+        recaps = "Off"
+        if settings.recap_schedule != "off":
+            recaps = f"{settings.recap_schedule.capitalize()} in <#{settings.recap_channel_id}>"
+        embed.add_field(name="Automatic recaps", value=recaps, inline=False)
         embed.add_field(name="Timezone", value=settings.timezone, inline=False)
         embed.add_field(name="Ignored channels", value=shorten(ignored) or "None", inline=False)
         embed.add_field(name="Hidden words", value=shorten(hidden) or "Just the built-in list", inline=False)
         await interaction.response.send_message(embed=embed, ephemeral=True)
+
+    @app_commands.command(description="Post a server recap automatically every week or month")
+    @app_commands.describe(schedule="How often to post", channel="Where to post (this channel, if left empty)")
+    async def recaps(
+        self,
+        interaction: discord.Interaction,
+        schedule: Literal["weekly", "monthly", "off"],
+        channel: discord.TextChannel | None = None,
+    ) -> None:
+        guild_id = interaction.guild_id
+        if schedule == "off":
+            await self.db.update_settings(guild_id, recap_schedule="off")
+            await interaction.response.send_message("Automatic recaps are off.", ephemeral=True)
+            return
+        channel = channel or interaction.channel
+        if not isinstance(channel, discord.TextChannel):
+            await interaction.response.send_message("Pick a normal text channel for recaps.", ephemeral=True)
+            return
+        permissions = channel.permissions_for(interaction.guild.me)
+        if not (permissions.view_channel and permissions.send_messages and permissions.attach_files):
+            await interaction.response.send_message(
+                f"I can't post there. Give me View Channel, Send Messages, and Attach Files in {channel.mention} first.",
+                ephemeral=True,
+            )
+            return
+        settings = await self.db.settings(guild_id)
+        await self.db.update_settings(
+            guild_id,
+            recap_schedule=schedule,
+            recap_channel_id=channel.id,
+            # Count the last finished one as already posted, so the first post is the next one.
+            last_recap=last_finished(schedule, local_now(settings.timezone)).label,
+        )
+        when = "Monday" if schedule == "weekly" else "month on the 1st"
+        await interaction.response.send_message(
+            f"I'll post a server recap in {channel.mention} every {when}, around 9 AM ({settings.timezone} time).",
+            ephemeral=True,
+        )
 
     @app_commands.command(description="Set the timezone used for busiest hours, streaks, and recaps")
     @app_commands.describe(name="Start typing a city, like New York")

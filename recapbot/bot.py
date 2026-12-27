@@ -10,7 +10,7 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
-COGS = ("tracking", "privacy", "recap", "leaderboard", "settings", "importer")
+COGS = ("tracking", "privacy", "recap", "leaderboard", "server_recap", "settings", "importer")
 
 
 async def manage_server_only(cog: commands.Cog, interaction: discord.Interaction) -> bool:

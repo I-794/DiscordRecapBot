@@ -12,7 +12,8 @@ from pathlib import Path
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
-from .stats import Recap, Signature
+from .periods import format_day
+from .stats import Recap, ServerRecap, Signature
 from .text import plural
 
 WIDTH, HEIGHT, SCALE = 1200, 675, 2
@@ -22,6 +23,7 @@ BACKGROUND = "#17151f"
 TEXT = "#f4f2fa"
 MUTED = "#a9a5b8"
 LINE = "#35313f"
+SERVER_COLOR = "#338ced"
 ON_COLOR = "#17151f"  # text on top of the colored panel
 
 FONT_DIR = Path(__file__).parent / "assets" / "fonts"
@@ -197,6 +199,32 @@ def draw_recap(recap: Recap, name: str, picture: bytes | None) -> bytes:
             ("Words", short_number(recap.totals.words)),
             ("Longest streak", plural(recap.streak, "day")),
             ("Busiest hour", format_hour(recap.peak_hour)),
+        ]
+    )
+    return card.png()
+
+
+def draw_server_recap(recap: ServerRecap, name: str, people: list[tuple[str, int]], picture: bytes | None) -> bytes:
+    """Make the whole server's card. people is (name, messages), most active first. Returns a PNG."""
+    card = Card()
+    detail = f"{people[0][0]} led the chat with {plural(people[0][1], 'message')}" if people else ""
+    card.header(picture, name, "Server recap", detail, recap.period.label, SERVER_COLOR)
+    card.word_bars(recap.top_words, SERVER_COLOR)
+
+    left, right = 736, WIDTH - MARGIN
+    card.box(left, 196, right, 490, SERVER_COLOR, radius=24)
+    card.text(left + 32, 244, "Most messages", 22, weight="semibold", color=ON_COLOR)
+    for i, (person, messages) in enumerate(people):
+        y = 294 + i * 40
+        card.text(left + 32, y, person, 24, weight="bold", color=ON_COLOR, max_width=230)
+        card.text(right - 32, y, short_number(messages), 24, weight="semibold", color=ON_COLOR, anchor="rs")
+
+    card.figures(
+        [
+            ("Messages", short_number(recap.totals.messages)),
+            ("Words", short_number(recap.totals.words)),
+            ("People chatting", short_number(recap.people)),
+            ("Busiest day", format_day(recap.busiest_day)),
         ]
     )
     return card.png()

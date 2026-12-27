@@ -34,6 +34,16 @@ class Recap:
     peak_hour: int
 
 
+@dataclass(frozen=True)
+class ServerRecap:
+    period: Period
+    totals: Totals
+    top_words: list[tuple[str, int]]
+    top_people: list[tuple[int, int]]  # (user ID, messages)
+    people: int
+    busiest_day: date
+
+
 def longest_streak(days: Iterable[date]) -> int:
     """The most days in a row."""
     days = set(days)
@@ -101,4 +111,21 @@ async def build_recap(db: Database, guild_id: int, user_id: int, period: Period)
         signatures=find_signatures(compared, totals.words, server.words, await db.hidden_words(guild_id))[:20],
         streak=streak,
         peak_hour=max(by_hour, key=lambda hour: (by_hour[hour], -hour)),
+    )
+
+
+async def build_server_recap(db: Database, guild_id: int, period: Period) -> ServerRecap | None:
+    """Everything on a server card, or None if there are no messages in this period."""
+    span = (period.start, period.end)
+    totals = await db.totals(guild_id, None, *span)
+    if not totals.messages:
+        return None
+    by_day = await db.messages_by_day(guild_id, None, *span)
+    return ServerRecap(
+        period=period,
+        totals=totals,
+        top_words=await top_words(db, guild_id, None, period, limit=20),
+        top_people=await db.top_users(guild_id, "messages", *span, limit=5),
+        people=await db.active_user_count(guild_id, *span),
+        busiest_day=max(by_day, key=lambda day: (by_day[day], day)),
     )

@@ -293,9 +293,6 @@ class Database:
             for table in SERVER_TABLES:
                 await conn.execute(f"DELETE FROM {table} WHERE guild_id = ?", (guild_id,))
 
-    async def server_ids(self) -> set[int]:
-        return {row[0] for row in await self._rows("SELECT guild_id FROM guild_settings")}
-
     # Server settings
 
     async def settings(self, guild_id: int) -> GuildSettings:
@@ -316,6 +313,15 @@ class Database:
             await conn.execute(
                 f"UPDATE guild_settings SET {columns} WHERE guild_id = ?", (*changes.values(), guild_id)
             )
+
+    async def claim_recap(self, guild_id: int, name: str) -> bool:
+        """Mark a scheduled recap as posted. False if it already was."""
+        async with self._write() as conn:
+            cursor = await conn.execute(
+                "UPDATE guild_settings SET last_recap = ? WHERE guild_id = ? AND last_recap IS NOT ?",
+                (name, guild_id, name),
+            )
+            return cursor.rowcount == 1
 
     async def ignored_channels(self, guild_id: int) -> set[int]:
         rows = await self._rows("SELECT channel_id FROM ignored_channels WHERE guild_id = ?", [guild_id])
