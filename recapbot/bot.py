@@ -10,7 +10,14 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
-COGS = ("tracking", "privacy", "recap")
+COGS = ("tracking", "privacy", "recap", "leaderboard", "settings", "importer")
+
+
+async def manage_server_only(cog: commands.Cog, interaction: discord.Interaction) -> bool:
+    """Set a cog's interaction_check to this to limit it to people who can manage the server."""
+    if not interaction.permissions.manage_guild:
+        raise app_commands.MissingPermissions(["manage_guild"])
+    return True
 
 
 class RecapBot(commands.Bot):

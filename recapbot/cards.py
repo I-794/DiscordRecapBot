@@ -13,6 +13,7 @@ from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from .stats import Recap, Signature
+from .text import plural
 
 WIDTH, HEIGHT, SCALE = 1200, 675, 2
 MARGIN = 56
@@ -194,7 +195,7 @@ def draw_recap(recap: Recap, name: str, picture: bytes | None) -> bytes:
         [
             ("Messages", short_number(recap.totals.messages)),
             ("Words", short_number(recap.totals.words)),
-            ("Longest streak", f"{recap.streak} day{'' if recap.streak == 1 else 's'}"),
+            ("Longest streak", plural(recap.streak, "day")),
             ("Busiest hour", format_hour(recap.peak_hour)),
         ]
     )

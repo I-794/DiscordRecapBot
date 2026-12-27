@@ -1,9 +1,15 @@
 """Shared helpers for reading Discord messages, used by live tracking, catch-up, and import."""
 
+from collections.abc import AsyncIterator
+from typing import TYPE_CHECKING
+
 import discord
 
 from .counting import count_message
 from .db import NewMessage
+
+if TYPE_CHECKING:
+    from .bot import RecapBot
 
 COUNTED_TYPES = (discord.MessageType.default, discord.MessageType.reply)
 BATCH_SIZE = 100
@@ -46,3 +52,33 @@ def readable_channels(guild: discord.Guild, ignored: set[int]) -> list[ReadableC
         if permissions.view_channel and permissions.read_message_history:
             readable.append(channel)
     return readable
+
+
+async def count_history(
+    bot: "RecapBot", guild: discord.Guild, channel: ReadableChannel, *, before: int | None = None, after: int | None = None
+) -> AsyncIterator[tuple[int, int]]:
+    """Count a channel's old messages in batches.
+
+    Goes from newest to oldest, or oldest to newest if "after" is given. After saving each batch, yields
+    (ID of the last message in it, how many messages were in it), so the caller can save its place.
+    """
+
+    async def save(batch: list[discord.Message]) -> tuple[int, int]:
+        # If the bot was just removed, its data was deleted. Don't put any back.
+        if bot.get_guild(guild.id) is not None:
+            await bot.db.record_messages(guild.id, [new for m in batch if (new := to_new_message(m)) is not None])
+        return batch[-1].id, len(batch)
+
+    batch: list[discord.Message] = []
+    async for message in channel.history(
+        limit=None,
+        before=discord.Object(before) if before else None,
+        after=discord.Object(after) if after else None,
+        oldest_first=after is not None,
+    ):
+        batch.append(message)
+        if len(batch) == BATCH_SIZE:
+            yield await save(batch)
+            batch = []
+    if batch:
+        yield await save(batch)

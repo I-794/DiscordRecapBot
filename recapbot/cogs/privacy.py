@@ -8,6 +8,7 @@ from discord.ext import commands
 
 from ..bot import RecapBot
 from ..db import Database
+from ..text import plural
 
 INFO = """**What I store about you in this server**
 - How many messages, words, questions, all-caps messages, and emojis you send, by day and hour
@@ -53,7 +54,7 @@ class Privacy(commands.GroupCog, group_name="privacy", group_description="See or
         totals = await self.db.totals(interaction.guild_id, interaction.user.id, None, date.max)
         opted_out = interaction.user.id in await self.db.opted_out_users(interaction.guild_id)
         status = "You're opted out, so I'm not counting your messages." if opted_out else "I'm counting your messages."
-        stored = f"Right now I have {totals.messages:,} messages and {totals.words:,} words counted for you. {status}"
+        stored = f"So far I've counted {plural(totals.messages, 'message')} and {plural(totals.words, 'word')} from you. {status}"
         await interaction.response.send_message(f"{INFO}\n\n{stored}", ephemeral=True)
 
     @app_commands.command(description="Stop counting my messages and hide my stats")

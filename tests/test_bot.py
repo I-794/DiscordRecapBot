@@ -2,7 +2,8 @@ from types import SimpleNamespace
 
 import discord
 import pytest
-from conftest import GUILD
+from discord import app_commands
+from fakes import discord_message
 
 from recapbot.bot import RecapBot
 from recapbot.history import is_ignored, to_new_message
@@ -10,22 +11,9 @@ from recapbot.history import is_ignored, to_new_message
 
 @pytest.fixture
 async def bot(db):
-    bot = RecapBot(db)
-    await bot.load_cogs()
-    yield bot
-    await bot.close()
-
-
-def fake_message(**changes):
-    fields = {
-        "id": 1,
-        "author": SimpleNamespace(id=10, bot=False),
-        "webhook_id": None,
-        "type": discord.MessageType.default,
-        "created_at": discord.utils.utcnow(),
-        "content": "hello world",
-    }
-    return SimpleNamespace(**fields | changes)
+    async with RecapBot(db) as bot:
+        await bot.load_cogs()
+        yield bot
 
 
 async def test_every_command_is_valid_and_server_only(bot):
@@ -36,12 +24,27 @@ async def test_every_command_is_valid_and_server_only(bot):
         assert payload["contexts"] == [0], f"/{command.name} should only work in servers"
 
 
+@pytest.mark.parametrize("group", ["config", "import"])
+async def test_admin_commands_need_manage_server(bot, group):
+    command = bot.tree.get_command(group).commands[0]
+    admin = SimpleNamespace(permissions=discord.Permissions(manage_guild=True))
+    member = SimpleNamespace(permissions=discord.Permissions.none())
+    assert await command._check_can_run(admin)
+    with pytest.raises(app_commands.MissingPermissions):
+        await command._check_can_run(member)
+
+
 def test_only_real_messages_from_people_are_counted():
-    assert to_new_message(fake_message()).counts.total_words == 2
-    assert to_new_message(fake_message(type=discord.MessageType.reply)) is not None
-    assert to_new_message(fake_message(author=SimpleNamespace(id=10, bot=True))) is None
-    assert to_new_message(fake_message(webhook_id=5)) is None
-    assert to_new_message(fake_message(type=discord.MessageType.new_member)) is None
+    message = discord_message()
+    assert to_new_message(message).counts.total_words == 2
+    message.type = discord.MessageType.reply
+    assert to_new_message(message) is not None
+    message.type = discord.MessageType.new_member
+    assert to_new_message(message) is None
+    assert to_new_message(discord_message(bot=True)) is None
+    webhook = discord_message()
+    webhook.webhook_id = 5
+    assert to_new_message(webhook) is None
 
 
 def test_ignoring_a_category_ignores_its_channels():
