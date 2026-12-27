@@ -10,7 +10,7 @@ from .db import Database
 
 log = logging.getLogger(__name__)
 
-COGS = ("tracking", "privacy")
+COGS = ("tracking", "privacy", "recap")
 
 
 class RecapBot(commands.Bot):
